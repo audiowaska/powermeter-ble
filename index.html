@@ -78,6 +78,9 @@
   </div>
   <div class="row">
     <button id="chgstart">Start</button>
+    <button id="chgfast">Fast 4.5A</button>
+  </div>
+  <div class="row">
     <button id="chgstop">Stop</button>
     <button id="chgauto">Auto</button>
   </div>
@@ -206,6 +209,7 @@ $('connect').onclick = connect;
 $('allon').onclick = () => send('allon');
 $('alloff').onclick = () => send('alloff');
 $('chgstart').onclick = () => send('chargego');
+$('chgfast').onclick = () => send('chargego 4.5');
 $('chgstop').onclick = () => send('stopcharge');
 $('chgauto').onclick = () => send($('chgauto').classList.contains('on') ? 'auto off' : 'auto on');
 document.querySelectorAll('.relay').forEach(b => {
