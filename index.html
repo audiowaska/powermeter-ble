@@ -35,8 +35,12 @@
   .readout { display: flex; justify-content: space-between; text-align: center; gap: 8px; }
   .readout > div { flex: 1; }
   .readout .v { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .readout .v.sm { font-size: 22px; }
   .readout .l { font-size: 12px; color: var(--dim); margin-top: 2px; }
   #volts { color: var(--blue); } #amps { color: var(--amber); } #watts { color: var(--green); }
+  #cbatt { color: var(--blue); } #camps { color: var(--amber); } #cpct { color: var(--green); }
+  #chgstate.run { color: var(--green); font-weight: 600; }
+  #chgauto.on { background: #238636; border-color: #2ea043; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .relay { font-weight: 600; }
   .relay.on { background: #238636; border-color: #2ea043; }
@@ -58,6 +62,24 @@
     <div><div class="v" id="volts">–</div><div class="l">VOLTS</div></div>
     <div><div class="v" id="amps">–</div><div class="l">AMPS</div></div>
     <div><div class="v" id="watts">–</div><div class="l">WATTS</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+    <span style="font-weight:600">ISDT Charger</span>
+    <span id="chgstate" style="font-size:13px;color:var(--dim)">offline</span>
+  </div>
+  <div class="readout">
+    <div><div class="v sm" id="cbatt">–</div><div class="l">BATT V</div></div>
+    <div><div class="v sm" id="camps">–</div><div class="l">AMPS</div></div>
+    <div><div class="v sm" id="cpct">–</div><div class="l">CHARGE</div></div>
+    <div><div class="v sm" id="cmah">–</div><div class="l">mAh</div></div>
+  </div>
+  <div class="row">
+    <button id="chgstart">Start</button>
+    <button id="chgstop">Stop</button>
+    <button id="chgauto">Auto</button>
   </div>
 </div>
 
@@ -113,7 +135,30 @@ function handleLine(line) {
   if (r) {
     relayState[+r[1] - 1] = r[2] === 'ON';
     renderRelays();
+    return;
   }
+  // [ISDT] idle  batt: 13.26 V  I: 0.000 A  0%  377 mAh   (or RUN:1)
+  const c = line.match(/\[ISDT\]\s+(\S+)\s+batt:\s*([\d.]+)\s*V\s+I:\s*([\d.-]+)\s*A\s+(\d+)%\s+(\d+)\s*mAh/);
+  if (c) {
+    const run = c[1] !== 'idle';
+    const st = $('chgstate');
+    st.textContent = run ? 'CHARGING' : 'idle';
+    st.classList.toggle('run', run);
+    $('cbatt').textContent = (+c[2]).toFixed(2);
+    $('camps').textContent = (+c[3]).toFixed(2);
+    $('cpct').textContent = c[4] + '%';
+    $('cmah').textContent = c[5];
+    return;
+  }
+  if (/ISDT 608PD connected/.test(line)) { $('chgstate').textContent = 'idle'; return; }
+  if (/ISDT (disconnected|data timeout)/.test(line)) {
+    const st = $('chgstate');
+    st.textContent = 'offline'; st.classList.remove('run');
+    ['cbatt','camps','cpct','cmah'].forEach(id => $(id).textContent = '–');
+    return;
+  }
+  const a = line.match(/auto-charge (ON|OFF)/);
+  if (a) $('chgauto').classList.toggle('on', a[1] === 'ON');
 }
 
 function renderRelays() {
@@ -153,12 +198,16 @@ async function connect() {
     });
     setConnected(true);
     log('connected');
+    setTimeout(() => send('auto'), 1200);  // learn auto-charge state
   } catch (e) { log('connect failed: ' + e.message); }
 }
 
 $('connect').onclick = connect;
 $('allon').onclick = () => send('allon');
 $('alloff').onclick = () => send('alloff');
+$('chgstart').onclick = () => send('chargego');
+$('chgstop').onclick = () => send('stopcharge');
+$('chgauto').onclick = () => send($('chgauto').classList.contains('on') ? 'auto off' : 'auto on');
 document.querySelectorAll('.relay').forEach(b => {
   b.onclick = () => {
     const i = +b.dataset.r;
