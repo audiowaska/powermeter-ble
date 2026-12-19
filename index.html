@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
+<link rel="manifest" href="manifest.json">
+<title>Power Meter</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --line: #30363d;
+    --text: #e6edf3; --dim: #8b949e;
+    --green: #3fb950; --red: #f85149; --amber: #d29922; --blue: #58a6ff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 14px; background: var(--bg); color: var(--text);
+    font-family: system-ui, sans-serif; max-width: 480px; margin-inline: auto;
+  }
+  h1 { font-size: 18px; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--red); flex: none; }
+  .dot.on { background: var(--green); }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  button {
+    font: inherit; border: 1px solid var(--line); border-radius: 10px;
+    background: #21262d; color: var(--text); padding: 14px 10px; font-size: 16px;
+    cursor: pointer; width: 100%;
+  }
+  button:active { filter: brightness(1.3); }
+  #connect { background: #1f6feb; border-color: #1f6feb; font-weight: 600; }
+  #connect.connected { background: #21262d; border-color: var(--line); color: var(--dim); }
+  .readout { display: flex; justify-content: space-between; text-align: center; gap: 8px; }
+  .readout > div { flex: 1; }
+  .readout .v { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .readout .l { font-size: 12px; color: var(--dim); margin-top: 2px; }
+  #volts { color: var(--blue); } #amps { color: var(--amber); } #watts { color: var(--green); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .relay { font-weight: 600; }
+  .relay.on { background: #238636; border-color: #2ea043; }
+  .wide { grid-column: span 1; }
+  #log {
+    font-family: ui-monospace, monospace; font-size: 12px; color: var(--dim);
+    white-space: pre-wrap; max-height: 150px; overflow-y: auto; margin: 0;
+  }
+  .row { display: flex; gap: 10px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1><span class="dot" id="dot"></span> Power Meter <span id="state" style="color:var(--dim);font-weight:400;font-size:14px">disconnected</span></h1>
+
+<button id="connect">Connect</button>
+
+<div class="card" style="margin-top:12px">
+  <div class="readout">
+    <div><div class="v" id="volts">–</div><div class="l">VOLTS</div></div>
+    <div><div class="v" id="amps">–</div><div class="l">AMPS</div></div>
+    <div><div class="v" id="watts">–</div><div class="l">WATTS</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="grid">
+    <button class="relay" data-r="1">Relay 1</button>
+    <button class="relay" data-r="2">Relay 2</button>
+    <button class="relay" data-r="3">Relay 3</button>
+    <button class="relay" data-r="4">Relay 4</button>
+  </div>
+  <div class="row">
+    <button id="allon">All ON</button>
+    <button id="alloff">All OFF</button>
+  </div>
+</div>
+
+<div class="card"><pre id="log"></pre></div>
+
+<script>
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+let device = null, rxChar = null, lineBuf = '';
+const relayState = [false, false, false, false];
+const $ = id => document.getElementById(id);
+
+function log(s) {
+  const el = $('log');
+  el.textContent = (el.textContent + s + '\n').split('\n').slice(-60).join('\n');
+  el.scrollTop = el.scrollHeight;
+}
+
+function setConnected(on) {
+  $('dot').classList.toggle('on', on);
+  $('state').textContent = on ? 'connected' : 'disconnected';
+  $('connect').textContent = on ? 'Disconnect' : 'Connect';
+  $('connect').classList.toggle('connected', on);
+  if (!on) { $('volts').textContent = $('amps').textContent = $('watts').textContent = '–'; }
+}
+
+function handleLine(line) {
+  log(line);
+  let m = line.match(/V:\s*([\d.-]+)\s*V\s+I(?:_RMS)?:\s*([\d.-]+)\s*A\s+P:\s*([\d.-]+)/);
+  if (!m) m = line.match(/V_RMS:\s*([\d.-]+)\s*V\s+I_RMS:\s*([\d.-]+)\s*A\s+P:\s*([\d.-]+)/);
+  if (m) {
+    $('volts').textContent = (+m[1]).toFixed(2);
+    $('amps').textContent = (+m[2]).toFixed(3);
+    $('watts').textContent = (+m[3]).toFixed(1);
+    return;
+  }
+  const r = line.match(/relay (\d) (ON|OFF)/);
+  if (r) {
+    relayState[+r[1] - 1] = r[2] === 'ON';
+    renderRelays();
+  }
+}
+
+function renderRelays() {
+  document.querySelectorAll('.relay').forEach(b => {
+    const i = +b.dataset.r - 1;
+    b.classList.toggle('on', relayState[i]);
+    b.textContent = `Relay ${i + 1}${relayState[i] ? ' · ON' : ''}`;
+  });
+}
+
+async function send(cmd) {
+  if (!rxChar) { log('(not connected)'); return; }
+  try {
+    await rxChar.writeValue(new TextEncoder().encode(cmd + '\n'));
+  } catch (e) { log('send failed: ' + e.message); }
+}
+
+async function connect() {
+  if (device && device.gatt.connected) { device.gatt.disconnect(); return; }
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'PowerMeter' }], optionalServices: [NUS],
+    });
+    device.addEventListener('gattserverdisconnected', () => { rxChar = null; setConnected(false); });
+    const gatt = await device.gatt.connect();
+    const svc = await gatt.getPrimaryService(NUS);
+    rxChar = await svc.getCharacteristic(NUS_RX);
+    const tx = await svc.getCharacteristic(NUS_TX);
+    await tx.startNotifications();
+    tx.addEventListener('characteristicvaluechanged', e => {
+      lineBuf += new TextDecoder().decode(e.target.value);
+      let nl;
+      while ((nl = lineBuf.indexOf('\n')) >= 0) {
+        handleLine(lineBuf.slice(0, nl).trim());
+        lineBuf = lineBuf.slice(nl + 1);
+      }
+    });
+    setConnected(true);
+    log('connected');
+  } catch (e) { log('connect failed: ' + e.message); }
+}
+
+$('connect').onclick = connect;
+$('allon').onclick = () => send('allon');
+$('alloff').onclick = () => send('alloff');
+document.querySelectorAll('.relay').forEach(b => {
+  b.onclick = () => {
+    const i = +b.dataset.r;
+    send(i + (relayState[i - 1] ? 'off' : 'on'));
+  };
+});
+renderRelays();
+
+if (!navigator.bluetooth) {
+  log('This browser has no Web Bluetooth - use Chrome on Android.');
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
