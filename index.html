@@ -211,16 +211,17 @@ function renderNets() {
       nd.appendChild(b);
     });
   }
-  nets.forEach((nm, i) => {
-    const b = nd.children[i];
-    b.textContent = nm + (nm === curSsid ? ' \u00b7 ON' : '');
-    b.classList.toggle('on', nm === curSsid);
-  });
+  for (let i = 0; i < nets.length; i++) {
+    const b = nd.children[i], nm = nets[i];
+    if (!b) continue;
+    b.textContent = nm ? nm + (nm === curSsid ? ' \u00b7 ON' : '') : '\u2026';
+    b.classList.toggle('on', !!nm && nm === curSsid);
+  }
   $('wauto').classList.toggle('on', wifiPick === 0 && nets.length > 0);
 }
 
 function renderRelays() {
-  document.querySelectorAll('.relay').forEach(b => {
+  document.querySelectorAll('button[data-r]').forEach(b => {
     const i = +b.dataset.r - 1;
     b.classList.toggle('on', relayState[i]);
     b.textContent = relayNames[i] + (relayState[i] ? ' · ON' : '');
@@ -269,7 +270,7 @@ $('chgfast').onclick = () => send('chargego 4.5');
 $('chgstop').onclick = () => send('stopcharge');
 $('chgauto').onclick = () => send($('chgauto').classList.contains('on') ? 'auto off' : 'auto on');
 $('wauto').onclick = () => { send('wifi auto'); setTimeout(() => send('wifi'), 2500); };
-document.querySelectorAll('.relay').forEach(b => {
+document.querySelectorAll('button[data-r]').forEach(b => {
   b.onclick = () => {
     const i = +b.dataset.r;
     send(i + (relayState[i - 1] ? 'off' : 'on'));
