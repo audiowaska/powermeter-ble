@@ -1,4 +1,4 @@
-const CACHE = 'powermeter-v8';
+const CACHE = 'powermeter-v9';
 const FILES = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {

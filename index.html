@@ -124,8 +124,10 @@ const $ = id => document.getElementById(id);
 
 function log(s) {
   const el = $('log');
+  // follow the tail only when already at the bottom, so scrolling back to read sticks
+  const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
   el.textContent = (el.textContent + s + '\n').split('\n').slice(-60).join('\n');
-  el.scrollTop = el.scrollHeight;
+  if (stick) el.scrollTop = el.scrollHeight;
 }
 
 function setConnected(on) {
