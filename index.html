@@ -87,6 +87,15 @@
 </div>
 
 <div class="card">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+    <span style="font-weight:600">WiFi</span>
+    <span id="winfo" style="font-size:13px;color:var(--dim)"></span>
+  </div>
+  <div class="grid" id="nets"></div>
+  <div class="row"><button id="wauto" class="relay">Auto (strongest)</button></div>
+</div>
+
+<div class="card">
   <div class="grid">
     <button class="relay" data-r="1">Relay 1</button>
     <button class="relay" data-r="2">Relay 2</button>
@@ -163,10 +172,49 @@ function handleLine(line) {
   const a = line.match(/auto-charge (ON|OFF)/);
   if (a) { $('chgauto').classList.toggle('on', a[1] === 'ON'); return; }
   // WiFi: Waskahouse  192.168.0.57  http://powermeter.local   (or rssi variant)
-  const w = line.match(/^WiFi: (\S+)\s+(\d+\.\d+\.\d+\.\d+)/);
-  if (w) { $('net').textContent = w[1] + ' \u00b7 ' + w[2]; return; }
+  const w = line.match(/^WiFi: ([^ ].*?)\s\s+(\d+\.\d+\.\d+\.\d+)/);
+  if (w) {
+    curSsid = w[1];
+    $('net').textContent = w[1] + ' \u00b7 ' + w[2];
+    $('winfo').textContent = $('net').textContent;
+    renderNets();
+    return;
+  }
   if (/^WiFi: not connected/.test(line)) { $('net').textContent = 'no WiFi'; return; }
   if (/^WiFi lost/.test(line)) { $('net').textContent = ''; return; }
+  //   1: Waskahouse   /   2> Waska Mini AP   (> marks a locked pick)
+  const n = line.match(/^\s+(\d+)([:>]) (.+)$/);
+  if (n) {
+    nets[+n[1] - 1] = n[3].trim();
+    wifiPick = n[2] === '>' ? +n[1] : (n[2] === ':' && wifiPick === +n[1] ? 0 : wifiPick);
+    renderNets();
+    return;
+  }
+}
+
+let curSsid = '', wifiPick = 0, nets = [];
+function renderNets() {
+  const nd = $('nets');
+  if (nd.children.length !== nets.length) {
+    nd.innerHTML = '';
+    nets.forEach((nm, i) => {
+      const b = document.createElement('button');
+      b.className = 'relay';
+      b.onclick = () => {
+        if (confirm('Switch the board\'s WiFi to ' + nets[i] + '?')) {
+          send('wifi ' + (i + 1));
+          setTimeout(() => send('wifi'), 5000);  // refresh once it has rejoined
+        }
+      };
+      nd.appendChild(b);
+    });
+  }
+  nets.forEach((nm, i) => {
+    const b = nd.children[i];
+    b.textContent = nm + (nm === curSsid ? ' \u00b7 ON' : '');
+    b.classList.toggle('on', nm === curSsid);
+  });
+  $('wauto').classList.toggle('on', wifiPick === 0 && nets.length > 0);
 }
 
 function renderRelays() {
@@ -218,6 +266,7 @@ $('chgstart').onclick = () => send('chargego');
 $('chgfast').onclick = () => send('chargego 4.5');
 $('chgstop').onclick = () => send('stopcharge');
 $('chgauto').onclick = () => send($('chgauto').classList.contains('on') ? 'auto off' : 'auto on');
+$('wauto').onclick = () => { send('wifi auto'); setTimeout(() => send('wifi'), 2500); };
 document.querySelectorAll('.relay').forEach(b => {
   b.onclick = () => {
     const i = +b.dataset.r;
