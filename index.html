@@ -53,7 +53,7 @@
 </style>
 </head>
 <body>
-<h1><span class="dot" id="dot"></span> Power Meter <span id="state" style="color:var(--dim);font-weight:400;font-size:14px">disconnected</span></h1>
+<h1><span class="dot" id="dot"></span> Power Meter <span id="state" style="color:var(--dim);font-weight:400;font-size:14px">disconnected</span> <span id="net" style="color:var(--blue);font-weight:400;font-size:13px;margin-left:auto"></span></h1>
 
 <button id="connect">Connect</button>
 
@@ -161,7 +161,12 @@ function handleLine(line) {
     return;
   }
   const a = line.match(/auto-charge (ON|OFF)/);
-  if (a) $('chgauto').classList.toggle('on', a[1] === 'ON');
+  if (a) { $('chgauto').classList.toggle('on', a[1] === 'ON'); return; }
+  // WiFi: Waskahouse  192.168.0.57  http://powermeter.local   (or rssi variant)
+  const w = line.match(/^WiFi: (\S+)\s+(\d+\.\d+\.\d+\.\d+)/);
+  if (w) { $('net').textContent = w[1] + ' \u00b7 ' + w[2]; return; }
+  if (/^WiFi: not connected/.test(line)) { $('net').textContent = 'no WiFi'; return; }
+  if (/^WiFi lost/.test(line)) { $('net').textContent = ''; return; }
 }
 
 function renderRelays() {
@@ -202,6 +207,7 @@ async function connect() {
     setConnected(true);
     log('connected');
     setTimeout(() => send('auto'), 1200);  // learn auto-charge state
+    setTimeout(() => send('wifi'), 2000);  // learn which network the board is on
   } catch (e) { log('connect failed: ' + e.message); }
 }
 
