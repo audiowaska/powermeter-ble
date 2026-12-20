@@ -91,8 +91,9 @@
     <span style="font-weight:600">WiFi</span>
     <span id="winfo" style="font-size:13px;color:var(--dim)"></span>
   </div>
-  <div class="grid" id="nets"></div>
-  <div class="row"><button id="wauto" class="relay">Auto (strongest)</button></div>
+  <select id="wsel" style="width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#21262d;color:var(--text)">
+    <option value="0">Auto (strongest)</option>
+  </select>
 </div>
 
 <div class="card">
@@ -196,28 +197,20 @@ function handleLine(line) {
 
 let curSsid = '', wifiPick = 0, nets = [];
 function renderNets() {
-  const nd = $('nets');
-  if (nd.children.length !== nets.length) {
-    nd.innerHTML = '';
-    nets.forEach((nm, i) => {
-      const b = document.createElement('button');
-      b.className = 'relay';
-      b.onclick = () => {
-        if (confirm('Switch the board\'s WiFi to ' + nets[i] + '?')) {
-          send('wifi ' + (i + 1));
-          setTimeout(() => send('wifi'), 5000);  // refresh once it has rejoined
-        }
-      };
-      nd.appendChild(b);
-    });
+  const ws = $('wsel');
+  if (ws.options.length !== nets.length + 1) {
+    ws.innerHTML = '<option value="0">Auto (strongest)</option>';
+    for (let i = 0; i < nets.length; i++) {
+      const o = document.createElement('option');
+      o.value = i + 1;
+      ws.appendChild(o);
+    }
   }
   for (let i = 0; i < nets.length; i++) {
-    const b = nd.children[i], nm = nets[i];
-    if (!b) continue;
-    b.textContent = nm ? nm + (nm === curSsid ? ' \u00b7 ON' : '') : '\u2026';
-    b.classList.toggle('on', !!nm && nm === curSsid);
+    const nm = nets[i];
+    ws.options[i + 1].textContent = nm ? nm + (nm === curSsid ? ' \u00b7 connected' : '') : '\u2026';
   }
-  $('wauto').classList.toggle('on', wifiPick === 0 && nets.length > 0);
+  if (document.activeElement !== ws) ws.value = String(wifiPick);
 }
 
 function renderRelays() {
@@ -269,7 +262,15 @@ $('chgstart').onclick = () => send('chargego');
 $('chgfast').onclick = () => send('chargego 4.5');
 $('chgstop').onclick = () => send('stopcharge');
 $('chgauto').onclick = () => send($('chgauto').classList.contains('on') ? 'auto off' : 'auto on');
-$('wauto').onclick = () => { send('wifi auto'); setTimeout(() => send('wifi'), 2500); };
+$('wsel').onchange = e => {
+  const v = +e.target.value;
+  const nm = v ? (nets[v - 1] || 'network ' + v) : 'auto (strongest)';
+  if (confirm('Set the board\'s WiFi to ' + nm + '?')) {
+    send(v ? 'wifi ' + v : 'wifi auto');
+    setTimeout(() => send('wifi'), 5000);  // refresh once it has rejoined
+  }
+  e.target.blur();
+};
 document.querySelectorAll('button[data-r]').forEach(b => {
   b.onclick = () => {
     const i = +b.dataset.r;
