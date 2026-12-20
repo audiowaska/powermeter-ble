@@ -124,9 +124,13 @@ const $ = id => document.getElementById(id);
 
 function log(s) {
   const el = $('log');
-  // follow the tail only when already at the bottom, so scrolling back to read sticks
+  // follow the tail only when already at the bottom, so scrolling back to read sticks;
+  // while reading, do not trim either - dropping top lines slides the text away
   const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
-  el.textContent = (el.textContent + s + '\n').split('\n').slice(-60).join('\n');
+  let lines = (el.textContent + s + '\n').split('\n');
+  const max = stick ? 60 : 600;
+  if (lines.length > max) lines = lines.slice(-max);
+  el.textContent = lines.join('\n');
   if (stick) el.scrollTop = el.scrollHeight;
 }
 
