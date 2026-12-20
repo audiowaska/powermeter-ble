@@ -188,7 +188,8 @@ function handleLine(line) {
   if (/^WiFi: not connected/.test(line)) { $('net').textContent = 'no WiFi'; return; }
   if (/^WiFi lost/.test(line)) { $('net').textContent = ''; return; }
   //   1: Waskahouse   /   2> Waska Mini AP   (> marks a locked pick)
-  const n = line.match(/^\s+(\d+)([:>]) (.+)$/);
+  // NB: lines arrive trimmed, so the firmware's leading spaces are gone
+  const n = line.match(/^\s*(\d+)([:>]) (.+)$/);
   if (n) {
     nets[+n[1] - 1] = n[3].trim();
     wifiPick = n[2] === '>' ? +n[1] : (n[2] === ':' && wifiPick === +n[1] ? 0 : wifiPick);
@@ -254,6 +255,7 @@ async function connect() {
     log('connected');
     setTimeout(() => send('auto'), 1200);  // learn auto-charge state
     setTimeout(() => send('wifi'), 2000);  // learn which network the board is on
+    setTimeout(() => { if (!nets.length) send('wifi'); }, 6000);  // retry if missed
   } catch (e) { log('connect failed: ' + e.message); }
 }
 
@@ -273,6 +275,8 @@ $('wsel').onchange = e => {
   }
   e.target.blur();
 };
+// list is served by the board, so fetch it when the picker is opened empty
+$('wsel').addEventListener('focus', () => { if (!nets.length) send('wifi'); });
 document.querySelectorAll('button[data-r]').forEach(b => {
   b.onclick = () => {
     const i = +b.dataset.r;
