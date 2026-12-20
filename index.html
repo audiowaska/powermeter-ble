@@ -101,6 +101,7 @@
     <button class="relay" data-r="2">Relay 2</button>
     <button class="relay" data-r="3">Relay 3</button>
     <button class="relay" data-r="4">Relay 4</button>
+    <button class="relay" data-r="5" style="grid-column:span 2">DLI 120V</button>
   </div>
   <div class="row">
     <button id="allon">All ON</button>
@@ -116,7 +117,8 @@ const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 
 let device = null, rxChar = null, lineBuf = '';
-const relayState = [false, false, false, false];
+const relayState = [false, false, false, false, false];
+const relayNames = ['Relay 1', 'Relay 2', 'Relay 3', 'Relay 4', 'DLI 120V'];
 const $ = id => document.getElementById(id);
 
 function log(s) {
@@ -221,7 +223,7 @@ function renderRelays() {
   document.querySelectorAll('.relay').forEach(b => {
     const i = +b.dataset.r - 1;
     b.classList.toggle('on', relayState[i]);
-    b.textContent = `Relay ${i + 1}${relayState[i] ? ' · ON' : ''}`;
+    b.textContent = relayNames[i] + (relayState[i] ? ' · ON' : '');
   });
 }
 
