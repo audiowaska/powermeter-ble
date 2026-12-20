@@ -122,7 +122,9 @@ const relayState = [false, false, false, false, false];
 const relayNames = ['Relay 1', 'Relay 2', 'Relay 3', 'Relay 4', 'DLI 120V'];
 const $ = id => document.getElementById(id);
 
+let logNo = 0;
 function log(s) {
+  s = (++logNo) + '| ' + s;
   const el = $('log');
   // follow the tail only when already at the bottom, so scrolling back to read sticks;
   // while reading, do not trim either - dropping top lines slides the text away
